@@ -1,3 +1,6 @@
+(untuk menjalankan prompt ini, anda cukup menyediakan video kicauw-mania.mp4)
+
+## BERIKUT PROMPT NYA:
 Bantu saya buatkan project Computer Vision sederhana pakai Python (OpenCV & Mediapipe). 
 
 Logikanya: 
