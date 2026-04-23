@@ -1,20 +1,20 @@
 # 🐦 Kicauw Mania AI Detector
 
-Project Computer Vision sederhana menggunakan Python, OpenCV, dan MediaPipe untuk mendeteksi pose "Kicau Mania" dan menjadikannya sebagai kontrol pemutar video otomatis (*Puppet Mode*).
+Project Computer Vision universal menggunakan Python, OpenCV, dan MediaPipe untuk mendeteksi pose "Kicau Mania" dan menjadikannya sebagai kontrol pemutar video otomatis (*Puppet Mode*). Project ini mendukung penuh sistem operasi **Windows** dan **macOS**.
 
 ---
 
 ## ✨ Fitur Utama
+- **Universal Support:** Berjalan lancar di **Windows** dan **macOS**.
 - **Puppet Playback:** Video hanya akan berlanjut jika Anda melakukan gerakan (tangan diangkat).
-- **Auto-Pause & Freeze:** Jika tangan diturunkan, video dan suara akan berhenti seketika di titik terakhir (*freeze*).
-- **Dual Window Display:** Jendela kamera detector dan jendela video pop-up dipisahkan untuk pengalaman yang lebih baik.
-- **Sync Audio:** Menggunakan `afplay` (macOS internal) untuk sinkronisasi suara yang presisi.
+- **Auto-Pause & Resume:** Jika tangan diturunkan, video dan suara akan berhenti seketika di titik terakhir (*freeze*).
+- **Dual Window Display:** Jendela kamera detector dan jendela video pop-up dipisahkan.
+- **Cross-Platform Audio:** Menggunakan library `pygame` untuk sinkronisasi audio yang stabil di berbagai OS.
 
 ---
 
 ## 🛠️ Persyaratan Sistem
-Pastikan Anda memiliki hal-hal berikut:
-- **macOS** (Project ini dioptimalkan untuk macOS).
+- **Sistem Operasi:** Windows 10/11 atau macOS.
 - **Python 3.9+**
 - **Webcam aktif.**
 
@@ -29,9 +29,9 @@ Pastikan Anda memiliki hal-hal berikut:
    ```
 
 2. **Install Dependensi:**
-   Gunakan `pip` untuk menginstal library Computer Vision yang dibutuhkan:
+   Jalankan perintah ini di terminal/command prompt:
    ```bash
-   pip3 install opencv-python mediapipe
+   pip install opencv-python mediapipe pygame
    ```
 
 3. **Siapkan Aset Video:**
@@ -45,30 +45,24 @@ Masuk ke folder detector dan jalankan script utamanya:
 
 ```bash
 cd kicau-detector
-python3 index.py
+python index.py
 ```
+*(Gunakan `python3` jika perintah `python` tidak ditemukan di Mac Anda)*.
 
 ### Cara Bermain:
-- **Angkat Tangan:** Angkat salah satu tangan (kanan/kiri) hingga melewati garis biru di layar (setinggi dagu/leher).
+- **Angkat Tangan:** Angkat salah satu tangan hingga melewati garis biru di layar (setinggi mulut/dagu).
 - **Gerak Terus:** Tetap pertahankan posisi tangan untuk melanjutkan putaran video.
-- **Turunkan Tangan:** Video akan langsung dijeda (*pause*) otomatis.
+- **Turunkan Tangan:** Video dan suara akan langsung dijeda (*pause*) otomatis.
 
 ---
 
 ## 📂 Struktur Project
 - `kicau-detector/`
-  - `index.py`: Script logika utama Computer Vision (Python).
+  - `index.py`: Script logika utama (Python).
   - `index.tsx`: Placeholder komponen web.
 - `kicauw-mania.mp4`: Aset video (Wajib disediakan user).
-- `prompt.md`: Dokumentasi prompt AI yang digunakan untuk membangun project ini.
-- `README.md`: Dokumentasi utama project.
-
----
-
-## 📝 Prompt yang Digunakan
-Jika ingin mengembangkan project serupa dari nol, Anda bisa menggunakan prompt berikut:
-
-> *"Bantu saya buatkan project Computer Vision sederhana pakai Python (OpenCV & Mediapipe). Logikanya: tampilkan kamera utama dengan garis pemicu di area leher. Jika tangan user diangkat melewati garis itu, putar sebuah video @kicauw-mania.mp4 secara progresif di jendela baru berserta suaranya. Bila tangan diturunkan, video dan suaranya harus PAUSE (freeze) di titik terakhir, dan lanjut lagi (RESUME) jika tangan diangkat kembali."*
+- `prompt.md`: Dokumentasi prompt AI.
+- `README.md`: Dokumentasi utama.
 
 ---
 

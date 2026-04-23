@@ -1,12 +1,22 @@
 import cv2
 import mediapipe as mp
 import os
-import subprocess
-import signal
 import time
+import sys
+
+# Kita gunakan pygame untuk audio yang cross-platform (Mac & Windows)
+try:
+    import pygame
+except ImportError:
+    print("Error: Library 'pygame' belum terinstall.")
+    print("Silakan jalankan: pip install pygame")
+    sys.exit()
 
 # Configuration
 VIDEO_PATH = "/Users/jamjam/Desktop/kicau-mania/kicauw-mania.mp4"
+
+# Initialize Pygame Mixer untuk Audio
+pygame.mixer.init()
 
 # Initialize Mediapipe Pose
 mp_pose = mp.solutions.pose
@@ -14,23 +24,26 @@ pose = mp_pose.Pose(min_detection_confidence=0.7, min_tracking_confidence=0.7)
 mp_draw = mp.solutions.drawing_utils
 
 def main():
+    # Initialize Main Camera
     cap = cv2.VideoCapture(0)
+    # Initialize Kicau Video
     cap_kicau = cv2.VideoCapture(VIDEO_PATH)
     
     if not cap.isOpened() or not cap_kicau.isOpened():
         print("Error: Kamera atau File Video tidak bisa dibuka.")
+        print(f"Pastikan file ada di: {VIDEO_PATH}")
         return
 
-    # Get FPS for correct playback speed
+    # Ambil FPS video untuk sinkronisasi kecepatan
     fps = cap_kicau.get(cv2.CAP_PROP_FPS)
     if fps == 0: fps = 30
     delay = int(1000 / fps)
 
-    print("--- KICAU MANIA PUPPET MODE ---")
-    print("Gaya = Play | Berhenti = Pause")
+    print("--- KICAU MANIA UNIVERSAL MODE ---")
+    print("Mendukung Windows & macOS | Gaya = Play | Berhenti = Pause")
     
-    audio_process = None
-    audio_paused = False
+    audio_loaded = False
+    is_playing = False
     video_started = False
 
     while cap.isOpened():
@@ -51,7 +64,7 @@ def main():
             right_wrist = landmarks[mp_pose.PoseLandmark.RIGHT_WRIST]
             left_wrist = landmarks[mp_pose.PoseLandmark.LEFT_WRIST]
             
-            # Garis pemicu (dinaikkan sedikit ke area mulut/dagu)
+            # Garis pemicu (Mulut/Dagu)
             threshold_y = nose.y + 0.05
             trigger_active = (right_wrist.visibility > 0.5 and right_wrist.y < threshold_y) or \
                              (left_wrist.visibility > 0.5 and left_wrist.y < threshold_y)
@@ -62,40 +75,44 @@ def main():
             mp_draw.draw_landmarks(image, results.pose_landmarks, mp_pose.POSE_CONNECTIONS)
 
         # Tampilkan Jendela Detector
-        cv2.putText(image, "SIAP MENDETEKSI...", (10, 30), 
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+        status = "!!! KICAU ACTIVE !!!" if trigger_active else "Pose Kicau Mania untuk Play!"
+        color = (0, 255, 0) if trigger_active else (0, 255, 255)
+        cv2.putText(image, status, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
         cv2.imshow('Detector', image)
 
-        # LOGIKA PLAY / PAUSE
+        # LOGIKA PLAY / PAUSE (Universal)
         if trigger_active:
-            # 1. Handle Audio RESUME / START
-            if audio_process is None:
-                # Start new
-                audio_process = subprocess.Popen(["afplay", VIDEO_PATH], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                video_started = True
-            elif audio_paused:
-                # Resume audio using SIGCONT (Mac/Linux)
-                os.kill(audio_process.pid, signal.SIGCONT)
-                audio_paused = False
+            # 1. Handle Audio START / RESUME
+            if not video_started:
+                try:
+                    pygame.mixer.music.load(VIDEO_PATH)
+                    pygame.mixer.music.play()
+                    video_started = True
+                    is_playing = True
+                    cv2.namedWindow('Kicau Mania Video', cv2.WINDOW_AUTOSIZE)
+                except Exception as e:
+                    print(f"Gagal memutar audio: {e}")
+            elif not is_playing:
+                pygame.mixer.music.unpause()
+                is_playing = True
             
-            # 2. Baca Frame Video & Tampilkan
+            # 2. Baca Frame & Tampilkan
             ret_k, frame_k = cap_kicau.read()
             if not ret_k:
-                # Loop video
+                # Loop Video & Audio
                 cap_kicau.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                pygame.mixer.music.play()
                 ret_k, frame_k = cap_kicau.read()
             
             if ret_k:
                 cv2.imshow('Kicau Mania Video', frame_k)
         else:
             # 1. Handle Audio PAUSE
-            if audio_process and not audio_paused:
-                # Pause audio using SIGSTOP (Mac/Linux)
-                os.kill(audio_process.pid, signal.SIGSTOP)
-                audio_paused = True
+            if is_playing:
+                pygame.mixer.music.pause()
+                is_playing = False
             
-            # 2. Jendela Video TETAP TAMPIL (Freeze di frame terakhir)
-            # Kita tidak memanggil cap_kicau.read() sehingga frame tidak berubah
+            # 2. Jendela Video Tetap Ada (Freeze)
             pass
 
         if cv2.waitKey(delay) & 0xFF == ord('q'):
@@ -103,8 +120,7 @@ def main():
 
     cap.release()
     cap_kicau.release()
-    if audio_process:
-        os.kill(audio_process.pid, signal.SIGTERM) # Kill audio on exit
+    pygame.mixer.music.stop()
     cv2.destroyAllWindows()
 
 if __name__ == "__main__":
