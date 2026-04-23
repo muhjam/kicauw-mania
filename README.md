@@ -20,6 +20,12 @@ Project Computer Vision universal menggunakan Python, OpenCV, dan MediaPipe untu
 
 ---
 
+## 🧰 Tools yang Digunakan
+- **PRISMLens**
+- **Antigravity**
+
+---
+
 ## 🚀 Cara Instalasi
 
 1. **Clone Repository:**
