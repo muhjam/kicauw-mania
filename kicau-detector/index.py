@@ -22,7 +22,7 @@ VIDEO_PATH = os.path.join(os.path.dirname(BASE_DIR), "kicauw-mania.mp4")
 if not IS_MAC and HAS_PYGAME:
     pygame.mixer.init()
 
-# Kembalikan ke default (1) agar tidak download model baru
+# Gunakan model default (1) agar tidak download internet
 mp_pose = mp.solutions.pose
 pose = mp_pose.Pose(
     static_image_mode=False,
@@ -39,19 +39,16 @@ def main():
         print(f"Error: Kamera atau File Video tidak ditemukan.")
         return
 
+    # Ambil FPS asli video
     fps = cap_kicau.get(cv2.CAP_PROP_FPS)
-    if fps == 0: fps = 30
+    if fps <= 0: fps = 30
     delay = int(1000 / fps)
 
-    print(f"--- KICAU MANIA OPTIMIZED MODE ---")
+    print(f"--- KICAU MANIA SMOOTH MODE ---")
     
     audio_process = None
     audio_paused = False
     is_playing = False
-    
-    # Variabel untuk optimasi frame
-    frame_count = 0
-    trigger_active = False
     results = None
 
     while cap.isOpened():
@@ -60,36 +57,28 @@ def main():
             continue
 
         image = cv2.flip(image, 1)
-        frame_count += 1
-        
-        # OPTIMASI OFFLINE: Hanya deteksi pose setiap 2 frame agar tidak lag
-        if frame_count % 2 == 0:
-            small_image = cv2.resize(image, (320, 240))
-            rgb_image = cv2.cvtColor(small_image, cv2.COLOR_BGR2RGB)
-            results = pose.process(rgb_image)
-
-            if results.pose_landmarks:
-                landmarks = results.pose_landmarks.landmark
-                nose_y = landmarks[mp_pose.PoseLandmark.NOSE].y
-                right_wrist = landmarks[mp_pose.PoseLandmark.RIGHT_WRIST]
-                left_wrist = landmarks[mp_pose.PoseLandmark.LEFT_WRIST]
-                
-                threshold_y = nose_y + 0.05
-                trigger_active = (right_wrist.visibility > 0.5 and right_wrist.y < threshold_y) or \
-                                 (left_wrist.visibility > 0.5 and left_wrist.y < threshold_y)
-
-        # Gambar garis visual dan kerangka (landmarks)
         h, w, _ = image.shape
-        # Garis Pemicu Biru
-        if results and results.pose_landmarks:
+        
+        # Deteksi pose setiap frame agar SMOOTH (dengan resize kecil agar ringan)
+        small_image = cv2.resize(image, (320, 240))
+        rgb_image = cv2.cvtColor(small_image, cv2.COLOR_BGR2RGB)
+        results = pose.process(rgb_image)
+
+        trigger_active = False
+        if results.pose_landmarks:
             landmarks = results.pose_landmarks.landmark
             nose_y = landmarks[mp_pose.PoseLandmark.NOSE].y
+            right_wrist = landmarks[mp_pose.PoseLandmark.RIGHT_WRIST]
+            left_wrist = landmarks[mp_pose.PoseLandmark.LEFT_WRIST]
+            
+            # Garis pemicu (Mulut/Dagu)
             threshold_y = nose_y + 0.05
+            trigger_active = (right_wrist.visibility > 0.5 and right_wrist.y < threshold_y) or \
+                             (left_wrist.visibility > 0.5 and left_wrist.y < threshold_y)
+
+            # Gambar visual di jendela Detector
             threshold_px = int(threshold_y * h)
             cv2.line(image, (0, threshold_px), (w, threshold_px), (255, 0, 0), 2)
-            cv2.putText(image, "GARIS KICAU", (10, threshold_px - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 1)
-            
-            # Gambar Kerangka Tubuh (Wajah, Tangan, Kaki)
             mp_draw.draw_landmarks(image, results.pose_landmarks, mp_pose.POSE_CONNECTIONS)
 
         cv2.imshow('Detector', image)
@@ -111,12 +100,12 @@ def main():
                         pygame.mixer.music.unpause()
                 is_playing = True
             
-            # --- TAMPILKAN VIDEO ---
+            # Baca frame video
             ret_k, frame_k = cap_kicau.read()
-            current_frame = cap_kicau.get(cv2.CAP_PROP_POS_FRAMES)
+            current_frame_pos = cap_kicau.get(cv2.CAP_PROP_POS_FRAMES)
             
-            # CEK LIMIT 30 DETIK: Jika sudah lewat 30 detik, paksa loop
-            if not ret_k or current_frame > (30 * fps):
+            # LOOPING 30 DETIK: Balik ke awal jika sudah 30 detik atau video habis
+            if not ret_k or current_frame_pos > (30 * fps):
                 cap_kicau.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 if IS_MAC and audio_process:
                     audio_process.terminate()
@@ -136,7 +125,8 @@ def main():
                     pygame.mixer.music.pause()
                 is_playing = False
 
-        if cv2.waitKey(1) & 0xFF == ord('q'):
+        # Gunakan delay sesuai FPS video agar kecepatan normal
+        if cv2.waitKey(delay) & 0xFF == ord('q'):
             break
 
     cap.release()
