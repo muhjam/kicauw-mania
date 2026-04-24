@@ -20,40 +20,42 @@ Project Computer Vision universal menggunakan Python, OpenCV, dan MediaPipe untu
 
 ---
 
-## 🧰 Tools yang Digunakan
-- **PRISMLens**
-- **Antigravity**
-
----
-
 ## 🚀 Cara Instalasi
 
-1. **Clone Repository:**
-   ```bash
-   git clone https://github.com/muhjam/kicauw-mania.git
-   cd kicauw-mania
-   ```
+Pilih perintah sesuai Sistem Operasi Anda:
 
-2. **Install Dependensi:**
-   Jalankan perintah ini di terminal/command prompt:
-   ```bash
-   pip install opencv-python mediapipe pygame
-   ```
+### **Untuk macOS:**
+```bash
+pip3 install opencv-python mediapipe pygame
+```
 
-3. **Siapkan Aset Video:**
-   Pastikan Anda memiliki file video bernama **`kicauw-mania.mp4`** di root folder project ini.
+### **Untuk Windows:**
+```bash
+pip install opencv-python mediapipe pygame
+```
+
+*Jangan lupa siapkan file video bernama **`kicauw-mania.mp4`** di folder project utama.*
 
 ---
 
 ## 🎮 Cara Menjalankan
 
-Masuk ke folder detector dan jalankan script utamanya:
+1. Buka Terminal (macOS) atau Command Prompt (Windows).
+2. Masuk ke folder project:
+   ```bash
+   cd kicau-detector
+   ```
+3. Jalankan script utama:
 
-```bash
-cd kicau-detector
-python index.py
-```
-*(Gunakan `python3` jika perintah `python` tidak ditemukan di Mac Anda)*.
+   **Di macOS:**
+   ```bash
+   python3 index.py
+   ```
+
+   **Di Windows:**
+   ```bash
+   python index.py
+   ```
 
 ### Cara Bermain:
 - **Angkat Tangan:** Angkat salah satu tangan hingga melewati garis biru di layar (setinggi mulut/dagu).
