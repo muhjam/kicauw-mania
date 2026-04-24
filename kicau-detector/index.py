@@ -9,7 +9,6 @@ import signal
 # Cek OS
 IS_MAC = sys.platform == "darwin"
 
-# Import pygame hanya jika di Windows (atau jika Mac ingin mencoba fallback)
 try:
     import pygame
     HAS_PYGAME = True
@@ -17,17 +16,19 @@ except ImportError:
     HAS_PYGAME = False
 
 # Configuration
-# Path video relatif terhadap script ini
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VIDEO_PATH = os.path.join(os.path.dirname(BASE_DIR), "kicauw-mania.mp4")
 
-# Initialize Audio based on OS
 if not IS_MAC and HAS_PYGAME:
     pygame.mixer.init()
 
-# Initialize Mediapipe Pose
+# Kembalikan ke default (1) agar tidak download model baru
 mp_pose = mp.solutions.pose
-pose = mp_pose.Pose(min_detection_confidence=0.7, min_tracking_confidence=0.7)
+pose = mp_pose.Pose(
+    static_image_mode=False,
+    min_detection_confidence=0.5, 
+    min_tracking_confidence=0.5
+)
 mp_draw = mp.solutions.drawing_utils
 
 def main():
@@ -35,19 +36,23 @@ def main():
     cap_kicau = cv2.VideoCapture(VIDEO_PATH)
     
     if not cap.isOpened() or not cap_kicau.isOpened():
-        print(f"Error: Kamera atau File Video tidak ditemukan di {VIDEO_PATH}")
+        print(f"Error: Kamera atau File Video tidak ditemukan.")
         return
 
     fps = cap_kicau.get(cv2.CAP_PROP_FPS)
     if fps == 0: fps = 30
     delay = int(1000 / fps)
 
-    print(f"--- KICAU MANIA SMART MODE ({'macOS' if IS_MAC else 'Windows'}) ---")
+    print(f"--- KICAU MANIA OPTIMIZED MODE ---")
     
-    audio_process = None # Untuk Mac (afplay)
+    audio_process = None
     audio_paused = False
     is_playing = False
-    video_started = False
+    
+    # Variabel untuk optimasi frame
+    frame_count = 0
+    trigger_active = False
+    results = None
 
     while cap.isOpened():
         success, image = cap.read()
@@ -55,30 +60,42 @@ def main():
             continue
 
         image = cv2.flip(image, 1)
+        frame_count += 1
+        
+        # OPTIMASI OFFLINE: Hanya deteksi pose setiap 2 frame agar tidak lag
+        if frame_count % 2 == 0:
+            small_image = cv2.resize(image, (320, 240))
+            rgb_image = cv2.cvtColor(small_image, cv2.COLOR_BGR2RGB)
+            results = pose.process(rgb_image)
+
+            if results.pose_landmarks:
+                landmarks = results.pose_landmarks.landmark
+                nose_y = landmarks[mp_pose.PoseLandmark.NOSE].y
+                right_wrist = landmarks[mp_pose.PoseLandmark.RIGHT_WRIST]
+                left_wrist = landmarks[mp_pose.PoseLandmark.LEFT_WRIST]
+                
+                threshold_y = nose_y + 0.05
+                trigger_active = (right_wrist.visibility > 0.5 and right_wrist.y < threshold_y) or \
+                                 (left_wrist.visibility > 0.5 and left_wrist.y < threshold_y)
+
+        # Gambar garis visual dan kerangka (landmarks)
         h, w, _ = image.shape
-        rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        results = pose.process(rgb_image)
-
-        trigger_active = False
-        if results.pose_landmarks:
+        # Garis Pemicu Biru
+        if results and results.pose_landmarks:
             landmarks = results.pose_landmarks.landmark
-            nose = landmarks[mp_pose.PoseLandmark.NOSE]
-            right_wrist = landmarks[mp_pose.PoseLandmark.RIGHT_WRIST]
-            left_wrist = landmarks[mp_pose.PoseLandmark.LEFT_WRIST]
-            
-            threshold_y = nose.y + 0.05
-            trigger_active = (right_wrist.visibility > 0.5 and right_wrist.y < threshold_y) or \
-                             (left_wrist.visibility > 0.5 and left_wrist.y < threshold_y)
-
+            nose_y = landmarks[mp_pose.PoseLandmark.NOSE].y
+            threshold_y = nose_y + 0.05
             threshold_px = int(threshold_y * h)
             cv2.line(image, (0, threshold_px), (w, threshold_px), (255, 0, 0), 2)
+            cv2.putText(image, "GARIS KICAU", (10, threshold_px - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 1)
+            
+            # Gambar Kerangka Tubuh (Wajah, Tangan, Kaki)
             mp_draw.draw_landmarks(image, results.pose_landmarks, mp_pose.POSE_CONNECTIONS)
 
         cv2.imshow('Detector', image)
 
         # LOGIKA AUDIO & VIDEO
         if trigger_active:
-            # --- START / RESUME AUDIO ---
             if not is_playing:
                 if IS_MAC:
                     if audio_process is None:
@@ -87,17 +104,19 @@ def main():
                         os.kill(audio_process.pid, signal.SIGCONT)
                         audio_paused = False
                 elif HAS_PYGAME:
-                    if not video_started:
+                    if not pygame.mixer.music.get_busy():
                         pygame.mixer.music.load(VIDEO_PATH)
                         pygame.mixer.music.play()
-                        video_started = True
                     else:
                         pygame.mixer.music.unpause()
                 is_playing = True
             
             # --- TAMPILKAN VIDEO ---
             ret_k, frame_k = cap_kicau.read()
-            if not ret_k:
+            current_frame = cap_kicau.get(cv2.CAP_PROP_POS_FRAMES)
+            
+            # CEK LIMIT 30 DETIK: Jika sudah lewat 30 detik, paksa loop
+            if not ret_k or current_frame > (30 * fps):
                 cap_kicau.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 if IS_MAC and audio_process:
                     audio_process.terminate()
@@ -109,7 +128,6 @@ def main():
             if ret_k:
                 cv2.imshow('Kicau Mania Video', frame_k)
         else:
-            # --- PAUSE AUDIO ---
             if is_playing:
                 if IS_MAC and audio_process:
                     os.kill(audio_process.pid, signal.SIGSTOP)
@@ -118,7 +136,7 @@ def main():
                     pygame.mixer.music.pause()
                 is_playing = False
 
-        if cv2.waitKey(delay) & 0xFF == ord('q'):
+        if cv2.waitKey(1) & 0xFF == ord('q'):
             break
 
     cap.release()
